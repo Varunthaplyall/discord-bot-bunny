@@ -1,9 +1,10 @@
 const { SlashCommandBuilder } = require('discord.js');
 
 module.exports = {
+  cooldown: 5, // Cooldown in seconds
   data: new SlashCommandBuilder()
-    .setName('ghochu')
-    .setDescription('Who is Ghochu?'),
+    .setName('imposter')
+    .setDescription('Who is the Imposter?'),
 
   async execute(interaction) {
     // Defer reply if needed (optional for longer tasks)
@@ -19,6 +20,6 @@ module.exports = {
     const randomMember = humanMembers.random();
 
     // Send the result
-    await interaction.editReply(`🐾 Ghochu spotted! It's **${randomMember.user.tag}** 🕵️‍♂️`);
+    await interaction.editReply(`🐾 Imposter spotted! It's **${randomMember.user.tag}** 🕵️‍♂️`);
   },
 };
