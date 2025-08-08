@@ -4,17 +4,23 @@
 Bunny Discord Bot
 
 ## 2. Description
-Bunny is a modular Discord bot built with Node.js and Discord.js v14 that provides utility slash commands to enhance server management and user interaction. It demonstrates a clean, extensible architecture for organizing commands and event handlers, making it a solid foundation for larger Discord automation projects.
+Bunny is a modular Discord bot built with Node.js and Discord.js v14 that provides utility, AI, polling, task management, and interactive mini‑game slash commands. It demonstrates a clean, extensible architecture for organizing commands and event handlers, making it a solid foundation for larger Discord automation and engagement projects.
 
 ## 3. Features & Functionality
 - Modern **Slash Commands** (interaction-based — no legacy message parsing)
-- **Server Info**: Retrieve guild statistics (/server)
-- **User Info**: Inspect invoking user details (/user)
-- **Fun / Utility**: Example playful or diagnostic command (/imposter)
-- **Modular Command Loader**: Each command isolated in its own module
-- **Event Handling**: Dedicated listeners for `ready` and `interactionCreate`
-- Environment variable driven configuration (secure token usage)
-- Easily extensible folder structure for additional features
+- **Server Info**: `/server` guild statistics
+- **User Info**: `/user` user metadata
+- **Fun**: `/imposter` random human member picker
+- **Polls**: `/poll` with real-time button voting & timed results
+- **To‑Do Lists**: `/todo add|list|remove` per-user ephemeral task tracking (in‑memory)
+- **AI Utilities**: `/ai ask|explain|summarize|fun` via OpenRouter API
+- **Mini Games**:
+  - `/trivia` AI‑generated multiple choice question (fallback static set)
+  - `/tictactoe` turn‑based game using buttons against another user
+- **Cooldown System**: Basic per-command cooldown
+- **Event Handling**: `ready`, `interactionCreate` modular listeners
+- **Extensible Structure**: Drop-in command modules & categories
+- Environment variable driven configuration (secure token + API keys)
 
 ## 4. Technologies Used
 | Category | Technology |
@@ -22,13 +28,16 @@ Bunny is a modular Discord bot built with Node.js and Discord.js v14 that provid
 | Runtime  | Node.js >= 16.9.0 (per Discord.js v14 requirements) |
 | Library  | discord.js ^14.x |
 | Config   | dotenv |
+| HTTP     | node-fetch (dynamic import) |
+| AI API   | OpenRouter (qwen model) |
 | Language | JavaScript (CommonJS modules) |
 
 ## 5. Installation
 ### Prerequisites
 - Node.js 16.9.0 or later (LTS recommended)
 - A Discord Application with a Bot user (https://discord.com/developers/applications)
-- Permissions to invite the bot to a target guild with the required scopes: `bot applications.commands`
+- Permissions to invite the bot with scopes: `bot applications.commands`
+- (Optional) OpenRouter API key for AI & trivia generation
 
 ### Steps
 ```bash
@@ -40,149 +49,150 @@ cd bunny
 npm install
 
 # 3. Create environment file
-cp .env.example .env  # (if you add an example) OR manually create .env
+cp .env.example .env  # if you add an example, otherwise create manually
 ```
-Create a `.env` file in the project root containing:
+Create a `.env` file in the project root containing (adjust as needed):
 ```env
 TOKEN=your_discord_bot_token_here
-CLIENT_ID=your_application_client_id   # (optional if you later script global deploys)
-GUILD_ID=your_test_guild_id            # (used for guild (dev) command deployment)
+APPLICATION_ID=your_discord_application_id   # used for command deployment
+GUILD_ID=your_development_guild_id           # for fast guild-scoped deploys
+OPENROUTER_API_KEY=your_openrouter_api_key   # required for /ai and AI trivia
 ```
+> Note: Earlier docs may reference CLIENT_ID; this project uses `APPLICATION_ID` in `deploy-commands.js`.
 
 ## 6. Running the Project
 ### Deploy Slash Commands
-Guild-scoped (faster propagation, good for development):
+Guild-scoped (recommended during development):
 ```bash
 node deploy-commands.js
 ```
-(Adjust the deploy script if you later add global registration.)
+Global deployment (not yet scripted) takes up to 1 hour to propagate.
 
 ### Development Run
-Option A (simple):
 ```bash
-node main.js
-```
-Option B (auto-reload with nodemon):
-```bash
+node main.js          # simple
+# or with auto-reload
 npm install --save-dev nodemon
 npx nodemon main.js
 ```
-You may add a script in `package.json`:
+Add to `package.json`:
 ```json
 "scripts": { "dev": "nodemon main.js" }
 ```
 
 ### Production Run
-Use a process manager (e.g., pm2) or a service unit:
 ```bash
 node main.js
-# or
+# or managed
 npx pm2 start main.js --name "bunny-bot"
 ```
 
 ## 7. Example Usage
-After inviting the bot and deploying commands:
-- `/server` → Responds with server name and member count.
-- `/user` → Displays info about the invoking user (e.g., tag, ID, join date).
-- `/imposter` → Demonstrates a novelty / test command (customize as desired).
-
-Sample interaction flow:
-```text
-User: /server
-Bot: This server is ExampleGuild and has 142 members.
+Utility:
 ```
-
-Example Command Module (`commands/utility/server.js`):
-```js
-const { SlashCommandBuilder } = require('discord.js');
-module.exports = {
-  data: new SlashCommandBuilder()
-    .setName('server')
-    .setDescription('Provides information about the server.'),
-  async execute(interaction) {
-    await interaction.reply(`This server is ${interaction.guild.name} and has ${interaction.guild.memberCount} members.`);
-  },
-};
+/server
+/user
+/imposter
+```
+Poll:
+```
+/poll question:"Best season?" option1:"Spring" option2:"Autumn" option3:"Winter" duration:2
+```
+To‑Do:
+```
+/todo add task:"Refactor commands"
+/todo list
+/todo remove number:1
+```
+AI:
+```
+/ai ask prompt:"Explain WebSockets"
+/ai summarize prompt:"<large text>"
+```
+Trivia (AI generated):
+```
+/trivia
+```
+Tic‑Tac‑Toe:
+```
+/tictactoe opponent:@username
+```
+Sample interaction:
+```text
+User: /trivia
+Bot: (Embed) "🤖 Trivia Time!" with 4 answer buttons.
 ```
 
 ## 8. API (Command Specification)
-Commands are defined by exporting an object with `data` (a `SlashCommandBuilder`) and an `execute(interaction)` function.
+Commands export `{ data: SlashCommandBuilder, execute(interaction, ...extra) }`.
 
-Command Shape:
-```js
-module.exports = {
-  data: new SlashCommandBuilder()
-    .setName('command_name')
-    .setDescription('Description')
-    // .addStringOption(...)
-    // .addUserOption(...)
-  ,
-  async execute(interaction) {
-    // logic
-  },
-};
-```
-
-Current Core Commands:
-| Name     | Description                              | File                                |
-|----------|------------------------------------------|-------------------------------------|
-| server   | Provides information about the server    | `commands/utility/server.js`        |
-| user     | Provides information about the user      | `commands/utility/user.js`          |
-| imposter | Example / fun utility command            | `commands/utility/imposter.js`      |
+Current Core & Game Commands:
+| Name        | Category  | Description                                  | File                                   |
+|-------------|-----------|----------------------------------------------|----------------------------------------|
+| server      | utility   | Server information                            | `commands/utility/server.js`           |
+| user        | utility   | User information                              | `commands/utility/user.js`             |
+| imposter    | utility   | Random non-bot member picker                  | `commands/utility/imposter.js`         |
+| poll        | utility   | Create a timed button poll                    | `commands/utility/poll.js`             |
+| todo        | utility   | Per-user in-memory task list                  | `commands/utility/todo.js`             |
+| ai          | utility   | AI Q&A / explain / summarize / fun            | `commands/utility/ai.js`               |
+| trivia      | games     | AI (or fallback) multiple choice question     | `commands/games/trivia.js`             |
+| tictactoe   | games     | Turn-based Tic-Tac-Toe vs another user        | `commands/games/tictactoe.js`          |
 
 Events:
-| Event                | Purpose                                 | File                          |
-|----------------------|------------------------------------------|-------------------------------|
-| ready                | Logs readiness / initial startup         | `events/ready.js`             |
-| interactionCreate    | Routes slash command interactions        | `events/interactionCreate.js` |
+| Event             | Purpose                                 | File                             |
+|-------------------|------------------------------------------|----------------------------------|
+| ready             | Logs readiness / initial startup         | `events/ready.js`                |
+| interactionCreate | Routes slash commands & button logic     | `events/interactionCreate.js`    |
 
 ### Adding a New Command
-1. Create a file under `commands/<category>/<name>.js`.
-2. Export the `data` builder and `execute` function.
-3. Re-run `node deploy-commands.js` to register the new slash command.
-4. Test in the guild.
+1. Create `commands/<category>/<name>.js`.
+2. Export builder + execute.
+3. Run `node deploy-commands.js` (guild scope for dev).
+4. Test in guild.
 
 ### Environment Variables
-| Variable   | Required | Purpose                                  |
-|------------|----------|------------------------------------------|
-| TOKEN      | Yes      | Bot login token                          |
-| CLIENT_ID  | Optional | App ID (useful for global registration)  |
-| GUILD_ID   | Optional | Guild ID for dev (guild-scoped deploy)   |
+| Variable           | Required | Purpose                                      |
+|--------------------|----------|----------------------------------------------|
+| TOKEN              | Yes      | Bot token (login)                            |
+| APPLICATION_ID     | Yes      | Discord application (client) ID              |
+| GUILD_ID           | Dev only | Guild ID for rapid command deployment        |
+| OPENROUTER_API_KEY | Optional | Enables `/ai` & AI-powered `/trivia`         |
 
 ## 9. Contributing
-Contributions welcome! Please follow these guidelines:
-1. Fork the repository
-2. Create a feature branch (`feat/your-feature`)
-3. Maintain consistent code style (Prettier/ESLint if added later)
-4. Include descriptive commit messages
-5. Test commands in a sandbox guild
-6. Open a Pull Request with a clear description & context
+1. Fork
+2. Branch (`feat/your-feature` / `fix/description`)
+3. Implement & test (avoid leaking tokens)
+4. Lint / format (add ESLint/Prettier later)
+5. PR with context & screenshots (for UI interactions)
 
-### Reporting Issues
-Open a GitHub issue with:
-- Reproduction steps
-- Expected vs actual behavior
-- Logs / error messages (omit sensitive tokens)
+### Issue Reports
+Provide: steps, expected vs actual, logs (sanitized), environment (Node version, OS).
 
 ## 10. License
-This project is licensed under the ISC License. See the LICENSE file (or package metadata) for details.
+ISC License (see package metadata / add LICENSE file for clarity).
 
 ## 11. Author & Contact
 Author: Varun (Varunthaplyall)
 GitHub: https://github.com/Varunthaplyall
-Issues: Open a ticket in the repository issue tracker
+Issues: Use repository issue tracker
 
-For security-related concerns, please avoid sharing sensitive tokens in issues.
+Security: Never commit `.env`; rotate tokens if exposed.
 
 ---
-
 ### Folder Structure (Overview)
 ```
 .
 ├── commands/
+│   ├── games/
+│   │   ├── tictactoe.js
+│   │   └── trivia.js
 │   └── utility/
+│       ├── ai.js
 │       ├── imposter.js
+│       ├── poll.js
+│       ├── remind.js
 │       ├── server.js
+│       ├── todo.js
 │       └── user.js
 ├── events/
 │   ├── interactionCreate.js
@@ -191,4 +201,15 @@ For security-related concerns, please avoid sharing sensitive tokens in issues.
 ├── main.js
 ├── package.json
 └── README.md
+```
+
+### Roadmap Ideas
+- Persistent storage (SQLite/Prisma) for todos & polls
+- Session restoration after restart
+- Leaderboards for trivia
+- Global slash command deploy script
+- Dockerfile / CI pipeline
+- Permissions / role gating for moderation commands
+
 ---
+Keep your bot token private. Rotate compromised credentials immediately.
